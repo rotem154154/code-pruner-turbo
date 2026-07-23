@@ -1,0 +1,16 @@
+# Python 3.12; CUDA wheels are installed from the PyTorch cu128 index.
+torch==2.8.0
+transformers==4.57.1
+flash-attn==2.8.3
+torchmetrics==1.8.2
+typer==0.19.2
+rich==14.2.0
+pydantic==2.12.3
+tqdm==4.67.1
+tensorboard==2.20.0
+wandb==0.21.4
+huggingface-hub==0.36.0
+gdown==5.2.0
+safetensors==0.6.2
+packaging==25.0
+ninja==1.13.0

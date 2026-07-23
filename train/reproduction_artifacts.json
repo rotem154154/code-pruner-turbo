@@ -1,0 +1,32 @@
+{
+  "upstream_commit": "96171b5f3ecaf89745cbeb436c8893b57f3400bd",
+  "dataset": {
+    "google_drive_id": "18g_kWeyvd8EICEDZcKylEEf8mnOFhwdi",
+    "filename": "swe-pruner-training-dataset-py.jsonl",
+    "bytes": 204101366,
+    "sha256": "4266830b80f8ecbdaec7d1fd49d17a86809d5f9a03015eca5fc6bb4fa694d6a5",
+    "rows": 61184,
+    "invalid_kept_indices_ignored_by_upstream_trainer": 10882,
+    "formatted_qwen_tokens": {
+      "mean": 701.7761,
+      "median": 656,
+      "p95": 1123,
+      "p99": 1451,
+      "max": 5010,
+      "rows_over_2048": 81,
+      "rows_over_4096": 25,
+      "fixed_8192_token_utilization": 0.085666
+    }
+  },
+  "base_model": {
+    "repo": "Qwen/Qwen3-Reranker-0.6B",
+    "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+    "model_safetensors_sha256": "27cd75a405b9c1b46b59abfd88aaa209e6fed2a1972cde9b70e7659537c5e65b"
+  },
+  "reference_model": {
+    "repo": "ayanami-kitasan/code-pruner",
+    "revision": "863cee3198c715c9df1faa422a3490e0832bb734",
+    "model_safetensors_sha256": "373b77f5262c3298b803303d49ea38949d3e92f08dc3bbb90b03f490413adae9",
+    "backbone_observation": "The released backbone matches the base model except for negligible <=2.9802322387695312e-08 serialization differences; no trained-layer-sized changes were observed."
+  }
+}
