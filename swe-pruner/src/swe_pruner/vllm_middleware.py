@@ -1,8 +1,9 @@
 """Small compatibility layer for the original SWE-Pruner HTTP API."""
 
-import json
 import os
 from typing import Any
+
+import orjson
 
 
 class SwePrunerPruneMiddleware:
@@ -38,7 +39,7 @@ class SwePrunerPruneMiddleware:
         status: int,
         payload: dict[str, Any],
     ) -> None:
-        body = json.dumps(payload).encode("utf-8")
+        body = orjson.dumps(payload)
         await send(
             {
                 "type": "http.response.start",
@@ -68,10 +69,10 @@ class SwePrunerPruneMiddleware:
 
         request_body = await self._read_body(receive)
         try:
-            request_payload = json.loads(request_body)
+            request_payload = orjson.loads(request_body)
             if not isinstance(request_payload, dict):
                 raise TypeError("the request body must be a JSON object")
-        except (json.JSONDecodeError, TypeError) as exc:
+        except (orjson.JSONDecodeError, TypeError) as exc:
             await self._send_json(
                 send,
                 400,
@@ -86,7 +87,7 @@ class SwePrunerPruneMiddleware:
             "task": "plugin",
             "data": data,
         }
-        encoded_payload = json.dumps(pooling_payload).encode("utf-8")
+        encoded_payload = orjson.dumps(pooling_payload)
         body_delivered = False
 
         async def pooling_receive() -> dict[str, Any]:
@@ -126,11 +127,9 @@ class SwePrunerPruneMiddleware:
             response_body = b"".join(response_parts)
             if response_start["status"] < 400:
                 try:
-                    response_payload = json.loads(response_body)
-                    response_body = json.dumps(response_payload["data"]).encode(
-                        "utf-8"
-                    )
-                except (json.JSONDecodeError, KeyError, TypeError):
+                    response_payload = orjson.loads(response_body)
+                    response_body = orjson.dumps(response_payload["data"])
+                except (orjson.JSONDecodeError, KeyError, TypeError):
                     # Preserve vLLM's response if its contract changes.
                     pass
 

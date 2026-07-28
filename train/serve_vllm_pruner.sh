@@ -3,14 +3,14 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VLLM_BIN="${VLLM_BIN:-${REPO_ROOT}/.venv-vllm/bin/vllm}"
-MODEL_PATH="${MODEL_PATH:-${REPO_ROOT}/llm_experiments/swe-pruner-best-stop18-3epoch/vllm-model}"
-SERVED_MODEL_NAME="${SERVED_MODEL_NAME:-swe-pruner}"
+MODEL_PATH="${MODEL_PATH:-${REPO_ROOT}/llm_experiments/qwen25-pruned-polynorm-nanbeige-kd-7h-sweep/runs/001-kd-search-weight-0.4-ac3262/vllm-model}"
+SERVED_MODEL_NAME="${SERVED_MODEL_NAME:-fast-code-pruner}"
 HOST="${HOST:-0.0.0.0}"
 PORT="${PORT:-8000}"
-GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-0.20}"
+GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-0.50}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-8192}"
-MAX_NUM_BATCHED_TOKENS="${MAX_NUM_BATCHED_TOKENS:-8192}"
-MAX_NUM_SEQS="${MAX_NUM_SEQS:-32}"
+MAX_NUM_BATCHED_TOKENS="${MAX_NUM_BATCHED_TOKENS:-16384}"
+MAX_NUM_SEQS="${MAX_NUM_SEQS:-64}"
 ENFORCE_EAGER="${ENFORCE_EAGER:-0}"
 
 if [[ ! -x "${VLLM_BIN}" ]]; then
@@ -40,7 +40,9 @@ exec "${VLLM_BIN}" serve "${MODEL_PATH}" \
   --max-num-seqs "${MAX_NUM_SEQS}" \
   --gpu-memory-utilization "${GPU_MEMORY_UTILIZATION}" \
   --no-enable-prefix-caching \
+  --disable-uvicorn-access-log \
   --middleware swe_pruner.vllm_middleware.SwePrunerPruneMiddleware \
   --host "${HOST}" \
   --port "${PORT}" \
-  "${eager_args[@]}"
+  "${eager_args[@]}" \
+  "$@"

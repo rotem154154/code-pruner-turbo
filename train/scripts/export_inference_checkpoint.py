@@ -15,11 +15,11 @@ def main() -> None:
     parser.add_argument("output_dir", type=Path)
     parser.add_argument(
         "--base-model",
-        default=".artifacts/models/Qwen3-Reranker-0.6B",
+        default=".artifacts/models/Qwen2.5-Coder-0.5B",
     )
     parser.add_argument(
         "--portable-base-model-name",
-        default="Qwen/Qwen3-Reranker-0.6B",
+        default="Qwen/Qwen2.5-Coder-0.5B",
     )
     args = parser.parse_args()
 

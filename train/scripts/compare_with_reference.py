@@ -35,6 +35,12 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--train-split", type=float, default=0.9)
     parser.add_argument(
+        "--models",
+        choices=("both", "released", "reproduced"),
+        default="both",
+        help="Select which checkpoint(s) to evaluate.",
+    )
+    parser.add_argument(
         "--instruction",
         default="Given a query, judge if the document(code) is related to query.",
     )
@@ -108,10 +114,15 @@ def main() -> None:
     )
     device = torch.device("cuda")
     results = {}
-    for name, path in (
+    selected_models = (
         ("released", args.reference),
         ("reproduced", args.reproduced),
-    ):
+    )
+    if args.models != "both":
+        selected_models = tuple(
+            item for item in selected_models if item[0] == args.models
+        )
+    for name, path in selected_models:
         print(f"\nEvaluating {name}: {path}")
         wrapper = None
         if name == "reproduced" and is_training_checkpoint:
@@ -146,19 +157,21 @@ def main() -> None:
         del model, wrapper
         torch.cuda.empty_cache()
 
-    results["delta_reproduced_minus_released"] = {
-        key: results["reproduced"][key] - results["released"][key]
-        for key in (
-            "loss",
-            "compress_loss",
-            "score_loss",
-            "accuracy",
-            "precision",
-            "recall",
-            "f1",
-        )
-    }
+    if "released" in results and "reproduced" in results:
+        results["delta_reproduced_minus_released"] = {
+            key: results["reproduced"][key] - results["released"][key]
+            for key in (
+                "loss",
+                "compress_loss",
+                "score_loss",
+                "accuracy",
+                "precision",
+                "recall",
+                "f1",
+            )
+        }
     results["validation_samples"] = len(validation_indices)
+    results["validation_seed"] = args.seed
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(results, indent=2), encoding="utf-8")

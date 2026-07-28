@@ -51,6 +51,11 @@ def main() -> None:
         default="http://127.0.0.1:8000/prune",
     )
     parser.add_argument("--samples", type=int, default=100)
+    parser.add_argument(
+        "--requests",
+        type=int,
+        help="Total requests to send, cycling the selected samples as needed",
+    )
     parser.add_argument("--concurrency", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=180.0)
     args = parser.parse_args()
@@ -62,6 +67,14 @@ def main() -> None:
     ][: args.samples]
     if not rows:
         raise ValueError("The evaluation file contains no samples")
+    if args.requests is not None:
+        if args.requests <= 0:
+            raise ValueError("--requests must be positive")
+        selected_rows = rows
+        rows = [
+            selected_rows[index % len(selected_rows)]
+            for index in range(args.requests)
+        ]
 
     started = time.perf_counter()
     with concurrent.futures.ThreadPoolExecutor(

@@ -1,19 +1,87 @@
-# Code Pruner Turbo
+# Fast Code Pruner
 
-Fast, task-aware code pruning derived from
-[SWE-Pruner](https://github.com/Ayanami1314/swe-pruner), with a shorter
-layer-18 backbone, a redesigned pruning head, and native vLLM serving.
+Fast, task-aware context pruning for coding agents, derived from
+[SWE-Pruner](https://github.com/Ayanami1314/swe-pruner). The released model
+uses a compact Qwen2.5-Coder backbone, native vLLM serving, and a
+bidirectional CRF pruning head.
 
-[Hugging Face model](https://huggingface.co/irotem98/code-pruner-turbo) ·
-[Original project](https://github.com/Ayanami1314/swe-pruner)
+[GitHub repository](https://github.com/rotem154154/fast-code-pruner) ·
+[Hugging Face model](https://huggingface.co/irotem98/fast-code-pruner) ·
+[Original SWE-Pruner project](https://github.com/Ayanami1314/swe-pruner)
 
-## Quickstart
+## Architecture
+
+```text
+Original Code-Pruner                         Fast Code Pruner
+
+Qwen3 layers 1–28                           Qwen2.5-Coder layers 1–17
+frozen backbone                             frozen weights + rank-8 LoRA
+          │                                           │
+hidden layers 7 + 14 + 28                   normalized hidden layer 17
+3 × 1024 → concatenate 3072                 896 → gated PolyNorm → 2432
+          │                                           │
+1× bidirectional full attention             1× bidirectional full attention
+8 heads, width 3072                         16 heads, width 2432
+          │                                           │
+CRF emissions: 3072 → 256 → 2               CRF emissions: 2432 → 128 → 2
+```
+
+Fast Code Pruner uses only the normalized final-layer representation and
+physically skips the three removed attention branches. The exported vLLM model
+contains merged dense weights, so it does not require a LoRA adapter at serving
+time. Prefix caching is disabled because the bidirectional pruning head
+consumes the complete sequence.
+
+## Validation
+
+The retained checkpoint is evaluated on the fixed 6,119-example seed-43
+validation split.
+
+| Model | Accuracy ↑ | Precision ↑ | Recall ↑ | F1 ↑ |
+|---|---:|---:|---:|---:|
+| **fast-code-pruner** | **85.94%** | **81.49%** | **83.49%** | **82.48%** |
+| code-pruner | 84.07% | 80.02% | 80.91% | 80.46% |
+
+Checkpoint metrics are stored in:
+
+```text
+llm_experiments/qwen25-pruned-polynorm-nanbeige-kd-7h-sweep/
+  runs/001-kd-search-weight-0.4-ac3262/metrics.json
+```
+
+## Serving performance
+
+End-to-end HTTP throughput for the retained Qwen2.5 checkpoint:
+
+| Model | Backend | Concurrency 1 ↑ | Concurrency 16 ↑ |
+|---|---|---:|---:|
+| **fast-code-pruner** | vLLM 0.13.0 | **79.0 req/s** | **143.4 req/s** |
+| fast-code-pruner | Hugging Face | 16.01 req/s | 16.03 req/s |
+| code-pruner | Hugging Face | 9.83 req/s | 10.03 req/s |
+
+The vLLM results are medians of three 1,000-request runs over the same 100
+validation examples on one NVIDIA RTX PRO 6000 Blackwell Server Edition.
+Prefix caching was disabled. The corresponding median model-input throughput
+was 56.1k tokens/s at concurrency 1 and 101.8k tokens/s at concurrency 16.
+`fast-code-pruner` Hugging Face results are medians of three 100-request runs
+with an 8,192-token model length, matching the serialized legacy endpoint. The
+original `code-pruner` row uses its Hugging Face backend benchmark.
+
+## Native vLLM serving
+
+Install the native vLLM package directly from the model repository:
 
 ```bash
 pip install \
-  "code-pruner-turbo[vllm] @ https://huggingface.co/irotem98/code-pruner-turbo/resolve/main/package/code_pruner_turbo-0.2.0-py3-none-any.whl"
+  "fast-code-pruner[vllm] @ https://huggingface.co/irotem98/fast-code-pruner/resolve/main/package/fast_code_pruner-0.1.0-py3-none-any.whl"
 
-code-pruner-turbo serve
+fast-code-pruner serve
+```
+
+For the current local export:
+
+```bash
+bash train/serve_vllm_pruner.sh
 ```
 
 ```bash
@@ -26,110 +94,54 @@ curl http://localhost:8000/prune \
   }'
 ```
 
-## What changed
+## Lightweight hard-label training
 
-### Faster training
-
-Training uses length-bucketed dynamic padding, token-budgeted microbatches,
-Flash Attention 2, and a frozen FP16 backbone while preserving an effective
-batch size of 128. The backbone also exits after layer 18 instead of executing
-all 28 layers.
-
-On one NVIDIA RTX PRO 6000 Blackwell Server Edition, one epoch fell from
-**3h 49m 45s to about 12m 30s: 18.4× faster**. The released dataset averages
-702 formatted tokens, so dynamic padding avoids most of the work caused by
-padding every example to 8,192 tokens.
-
-### Architecture: before and after
-
-```text
-Original SWE-Pruner                         Code Pruner Turbo
-
-Qwen3, layers 1–28 (frozen)                Qwen3, layers 1–18 (frozen)
-          │                                          │
- hidden 7 + 14 + 28                         normalized hidden 18
- 3 × 1024 → concat 3072                         1024 → gated SiLU → 2432
-          │                                          │
- 1× bidirectional full attention            1× bidirectional full attention
- 8 heads, width 3072                         16 heads, width 2432
-          │                                          │
- CRF head: 3072 → 256 → 2                   CRF head: 2432 → 128 → 2
-```
-
-The original head concatenated three intermediate representations and required
-all 28 decoder blocks plus retained hidden states. Turbo uses only the final
-layer-18 representation, which maps cleanly onto vLLM's execution model.
-Its learned 1024→2432 gated SiLU projection restores head capacity before
-16-head bidirectional attention. The backbone stays frozen; trainable
-parameters decrease from **38.6M to 29.0M**.
-
-Prefix caching is disabled because the bidirectional attention head needs the
-complete sequence representation.
-
-## Results
-
-### Serving performance
-
-| Model | Backend | Concurrency 1 ↑ | Concurrency 16 ↑ |
-|---|---|---:|---:|
-| **code-pruner-turbo** | vLLM | **70.3 req/s** | **133.0 req/s** |
-| code-pruner-turbo | Hugging Face | 17.4 req/s | 18.1 req/s |
-| code-pruner | Hugging Face | 9.83 req/s | 10.03 req/s |
-
-### Validation quality
-
-| Model | Loss ↓ | Compression loss ↓ | Accuracy ↑ | Precision ↑ | Recall ↑ | F1 ↑ |
-|---|---:|---:|---:|---:|---:|---:|
-| **code-pruner-turbo** | **0.2302** | **0.2418** | **84.75%** | **81.41%** | 80.85% | **81.13%** |
-| code-pruner | 0.3088 | 0.3250 | 84.07% | 80.02% | **80.91%** | 80.46% |
-
-Serving was measured end-to-end on one RTX PRO 6000. Both validation rows use
-the same 6,119-example split.
-
-## Train the released architecture
-
-Place the released Python dataset and Qwen base model at:
+Place the dataset and base model at:
 
 ```text
 .artifacts/data/swe-pruner-training-dataset-py.jsonl
-.artifacts/models/Qwen3-Reranker-0.6B
+.artifacts/models/Qwen2.5-Coder-0.5B
 ```
 
-Then run the focused two-epoch recipe:
+Then run:
+
+```bash
+bash train/train_fast_code_pruner.sh
+```
+
+Optional W&B logging is enabled only when requested:
 
 ```bash
 WANDB_PROJECT=swe-pruner \
-WANDB_RUN_NAME=code-pruner-turbo-2epoch \
-bash train/train_code_pruner_turbo.sh
+WANDB_RUN_NAME=fast-code-pruner-hard-label-seed43 \
+bash train/train_fast_code_pruner.sh
 ```
 
-The launcher trains only the Turbo head with the final settings: layer 18,
-1024→2432 gated SiLU, one 16-head bidirectional full-attention layer, CRF focal
-loss, learning rate `3.75e-4`, dropout `0.1`, and 10% of the first epoch as
-linear warmup. The released weights were selected after epoch 2 of a run
-scheduled for three epochs, so this recipe stops after epoch 2 while retaining
-the original three-epoch cosine-schedule horizon. It saves the best
-validation-F1 checkpoint, resumable optimizer state, metrics, and configuration
-under `llm_experiments/code-pruner-turbo-2epoch/`.
+This public recipe uses the retained model's architecture, seed, data split,
+batching, and optimizer scale. It trains directly from line labels and contains
+no teacher-target generation or knowledge-distillation stage. Because the
+retained 82.48% checkpoint was selected from a broader internal search, this
+lightweight recipe should not be presented as a bit-for-bit reproduction of
+that score.
 
-Export the result for native vLLM serving:
+## Export
 
 ```bash
 .venv-vllm/bin/python -m train.scripts.export_vllm_checkpoint \
-  llm_experiments/code-pruner-turbo-2epoch \
-  llm_experiments/code-pruner-turbo-2epoch/vllm-model \
-  --base-model .artifacts/models/Qwen3-Reranker-0.6B
+  llm_experiments/fast-code-pruner-hard-label-seed43 \
+  llm_experiments/fast-code-pruner-hard-label-seed43/vllm-model \
+  --base-model .artifacts/models/Qwen2.5-Coder-0.5B
 ```
 
 ## Requirements
 
-- Linux, CUDA, and an NVIDIA GPU
+- Linux and an NVIDIA CUDA GPU
 - Python 3.12
 - vLLM 0.13.0 for native serving
 
 ## Attribution
 
-Code Pruner Turbo builds on
+Fast Code Pruner builds on
 [SWE-Pruner](https://github.com/Ayanami1314/swe-pruner) and
-[Qwen3-Reranker-0.6B](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B).
+[Qwen2.5-Coder-0.5B](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B).
 Please cite the original SWE-Pruner work when using this model.

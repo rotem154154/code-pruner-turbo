@@ -1,11 +1,11 @@
-# Code Pruner Turbo
+# Fast Code Pruner
 
 ## Native vLLM quickstart
 
 ```bash
 pip install \
-  "code-pruner-turbo[vllm] @ https://huggingface.co/irotem98/code-pruner-turbo/resolve/main/package/code_pruner_turbo-0.2.0-py3-none-any.whl"
-code-pruner-turbo serve
+  "fast-code-pruner[vllm] @ https://huggingface.co/irotem98/fast-code-pruner/resolve/main/package/fast_code_pruner-0.1.0-py3-none-any.whl"
+fast-code-pruner serve
 ```
 
 The model downloads automatically from Hugging Face and exposes the original
@@ -17,7 +17,7 @@ curl http://localhost:8000/prune \
   -d '{"query":"Where is authentication checked?","code":"def login(): ..."}'
 ```
 
-Run `code-pruner-turbo doctor` to verify the plugin installation. The native
+Run `fast-code-pruner doctor` to verify the plugin installation. The native
 backend currently requires Linux, CUDA, Python 3.12, and vLLM 0.13.0.
 
 ## Installation

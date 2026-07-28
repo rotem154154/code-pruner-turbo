@@ -1,4 +1,4 @@
-"""One-command native vLLM serving for Code Pruner Turbo."""
+"""One-command native vLLM serving for Fast Code Pruner."""
 
 import argparse
 import importlib.metadata
@@ -8,7 +8,7 @@ import shutil
 import sys
 from pathlib import Path
 
-DEFAULT_MODEL = "irotem98/code-pruner-turbo"
+DEFAULT_MODEL = "irotem98/fast-code-pruner"
 SUPPORTED_VLLM_VERSION = "0.13.0"
 
 
@@ -30,7 +30,7 @@ def _vllm_command(args: argparse.Namespace, extra_args: list[str]) -> list[str]:
     executable = _vllm_executable()
     if executable is None:
         raise RuntimeError(
-            'vLLM is not installed. Run: pip install "code-pruner-turbo[vllm]"'
+            'vLLM is not installed. Run: pip install "fast-code-pruner[vllm]"'
         )
 
     command = [
@@ -54,6 +54,7 @@ def _vllm_command(args: argparse.Namespace, extra_args: list[str]) -> list[str]:
         "--gpu-memory-utilization",
         str(args.gpu_memory_utilization),
         "--no-enable-prefix-caching",
+        "--disable-uvicorn-access-log",
         "--middleware",
         "swe_pruner.vllm_middleware.SwePrunerPruneMiddleware",
         "--host",
@@ -71,9 +72,9 @@ def _serve(args: argparse.Namespace, extra_args: list[str]) -> None:
     installed_version = _vllm_version()
     if installed_version != SUPPORTED_VLLM_VERSION:
         raise RuntimeError(
-            f"Code Pruner Turbo requires vLLM {SUPPORTED_VLLM_VERSION}; "
+            f"Fast Code Pruner requires vLLM {SUPPORTED_VLLM_VERSION}; "
             f"found {installed_version or 'not installed'}. Run: "
-            'pip install "code-pruner-turbo[vllm]"'
+            'pip install "fast-code-pruner[vllm]"'
         )
 
     command = _vllm_command(args, extra_args)
@@ -140,8 +141,8 @@ def _doctor() -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="code-pruner-turbo",
-        description="Serve Code Pruner Turbo with its native vLLM backend.",
+        prog="fast-code-pruner",
+        description="Serve Fast Code Pruner with its native vLLM backend.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -149,11 +150,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("model", nargs="?", default=DEFAULT_MODEL)
     serve.add_argument("--host", default="0.0.0.0")
     serve.add_argument("--port", type=int, default=8000)
-    serve.add_argument("--served-model-name", default="code-pruner-turbo")
+    serve.add_argument("--served-model-name", default="fast-code-pruner")
     serve.add_argument("--gpu-memory-utilization", type=float, default=0.5)
     serve.add_argument("--max-model-len", type=int, default=8192)
-    serve.add_argument("--max-num-batched-tokens", type=int, default=8192)
-    serve.add_argument("--max-num-seqs", type=int, default=32)
+    serve.add_argument("--max-num-batched-tokens", type=int, default=16384)
+    serve.add_argument("--max-num-seqs", type=int, default=64)
     serve.add_argument("--enforce-eager", action="store_true")
     serve.add_argument(
         "--dry-run",

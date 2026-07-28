@@ -19,9 +19,9 @@
     }
   },
   "base_model": {
-    "repo": "Qwen/Qwen3-Reranker-0.6B",
-    "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
-    "model_safetensors_sha256": "27cd75a405b9c1b46b59abfd88aaa209e6fed2a1972cde9b70e7659537c5e65b"
+    "repo": "Qwen/Qwen2.5-Coder-0.5B",
+    "revision": "8123ea2e9354afb7ffcc6c8641d1b2f5ecf18301",
+    "model_safetensors_sha256": "aff8914ec707fcaf9e2d4dc97197cded50b1c63e1d3a7a82e56f54d83ea47f80"
   },
   "reference_model": {
     "repo": "ayanami-kitasan/code-pruner",

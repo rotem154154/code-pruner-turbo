@@ -26,12 +26,18 @@ from .prune_wrapper import (
     split_code_into_chunks,
 )
 
-PREFIX = (
+QWEN_CHAT_PREFIX = (
     '<|im_start|>system\nJudge whether the Document meets the requirements '
     'based on the Query and the Instruct provided. Note that the answer can '
     'only be "yes" or "no".<|im_end|>\n<|im_start|>user\n'
 )
-SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+QWEN_CHAT_SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+PLAIN_PRUNER_PREFIX = (
+    "Code relevance and pruning task. Identify the code tokens "
+    "and lines needed for the query, then judge whether the "
+    "document contains useful code.\n"
+)
+PLAIN_PRUNER_SUFFIX = '\n<Answer; only "yes" or "no">:'
 INSTRUCTION = "Given a query, judge if the document(code) is related to query."
 MIN_CODE_TOKENS = 100
 
@@ -70,8 +76,27 @@ class SwePrunerIOProcessor(IOProcessor[PruneRequest, dict[str, Any]]):
         tokenizer_path = vllm_config.model_config.tokenizer
         self.tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
         self.max_length = int(vllm_config.model_config.max_model_len)
-        self.prefix_tokens = self.tokenizer.encode(PREFIX, add_special_tokens=False)
-        self.suffix_tokens = self.tokenizer.encode(SUFFIX, add_special_tokens=False)
+        hf_config = vllm_config.model_config.hf_config
+        swe_config = getattr(hf_config, "swe_pruner", {})
+        input_format = str(swe_config.get("input_format", "qwen_chat"))
+        if input_format == "plain_pruner":
+            prefix = PLAIN_PRUNER_PREFIX
+            suffix = PLAIN_PRUNER_SUFFIX
+        elif input_format == "qwen_chat":
+            prefix = QWEN_CHAT_PREFIX
+            suffix = QWEN_CHAT_SUFFIX
+        else:
+            raise ValueError(
+                f"Unsupported SWE-Pruner vLLM input format: {input_format}"
+            )
+        self.prefix_tokens = self.tokenizer.encode(
+            prefix,
+            add_special_tokens=False,
+        )
+        self.suffix_tokens = self.tokenizer.encode(
+            suffix,
+            add_special_tokens=False,
+        )
         self._pending: dict[str, PendingRequest] = {}
         self._lock = Lock()
 

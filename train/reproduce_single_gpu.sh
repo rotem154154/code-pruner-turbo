@@ -9,8 +9,8 @@ cd "$REPO_ROOT"
 PYTHON="${PYTHON:-$REPO_ROOT/.venv/bin/python}"
 TORCHRUN="${TORCHRUN:-$REPO_ROOT/.venv/bin/torchrun}"
 DATASET="${DATASET:-$REPO_ROOT/.artifacts/data/swe-pruner-training-dataset-py.jsonl}"
-MODEL="${MODEL:-$REPO_ROOT/.artifacts/models/Qwen3-Reranker-0.6B}"
-LOG_DIR="${LOG_DIR:-$REPO_ROOT/llm_experiments/swe-pruner-py-1gpu-dynamic}"
+MODEL="${MODEL:-$REPO_ROOT/.artifacts/models/Qwen2.5-Coder-0.5B}"
+LOG_DIR="${LOG_DIR:-$REPO_ROOT/llm_experiments/fast-code-pruner-hard-label-seed43}"
 MICRO_BATCH="${MICRO_BATCH:-32}"
 GLOBAL_BATCH="${GLOBAL_BATCH:-128}"
 EPOCHS="${EPOCHS:-1}"
@@ -36,6 +36,7 @@ LAST_LAYER_ACTIVATION="${LAST_LAYER_ACTIVATION:-silu}"
 LAST_LAYER_ADAPTER_HIDDEN_SIZE="${LAST_LAYER_ADAPTER_HIDDEN_SIZE:-0}"
 LAST_LAYER_ADAPTER_ALPHA="${LAST_LAYER_ADAPTER_ALPHA:-0.1}"
 BACKBONE_STOP_LAYER="${BACKBONE_STOP_LAYER:-0}"
+PRUNED_ATTENTION_LAYERS="${PRUNED_ATTENTION_LAYERS:-}"
 ATTENTION_TYPE="${ATTENTION_TYPE:-full}"
 LORA_RANK="${LORA_RANK:-0}"
 LORA_ALPHA="${LORA_ALPHA:-16}"
@@ -84,6 +85,13 @@ fi
 SCHEDULER_EPOCH_ARGS=()
 if [[ -n "$SCHEDULER_EPOCHS" ]]; then
   SCHEDULER_EPOCH_ARGS+=(--scheduler-epochs "$SCHEDULER_EPOCHS")
+fi
+
+PRUNED_ATTENTION_ARGS=()
+if [[ -n "$PRUNED_ATTENTION_LAYERS" ]]; then
+  PRUNED_ATTENTION_ARGS+=(
+    --pruned-attention-layers "$PRUNED_ATTENTION_LAYERS"
+  )
 fi
 
 METRICS_ARGS=()
@@ -153,6 +161,7 @@ exec "$TORCHRUN" \
   --last-layer-adapter-hidden-size "$LAST_LAYER_ADAPTER_HIDDEN_SIZE" \
   --last-layer-adapter-alpha "$LAST_LAYER_ADAPTER_ALPHA" \
   --backbone-stop-layer "$BACKBONE_STOP_LAYER" \
+  "${PRUNED_ATTENTION_ARGS[@]}" \
   --attention-type "$ATTENTION_TYPE" \
   --lora-rank "$LORA_RANK" \
   --lora-alpha "$LORA_ALPHA" \
